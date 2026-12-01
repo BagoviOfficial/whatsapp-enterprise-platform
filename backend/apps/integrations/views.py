@@ -53,7 +53,7 @@ class IntegrationCollectionView(APIView):
         return Integration.objects.filter(organisation_id=organisation_id)
 
     def get(self, request):
-        queryset = self._scope_queryset(request).select_related("organisation")
+        queryset = self._scope_queryset(request).select_related("organisation").prefetch_related("credential")
         return Response(IntegrationSerializer(queryset, many=True).data)
 
     @transaction.atomic
