@@ -8,7 +8,7 @@ class IntegrationAdmin(admin.ModelAdmin):
     list_display = ("display_name", "provider", "scope", "status", "updated_at")
     list_filter = ("provider", "status")
     search_fields = ("display_name", "provider", "slug")
-    readonly_fields = ("id", "created_at", "updated_at", "created_by", "updated_by")
+    readonly_fields = ("id", "organisation", "provider", "slug", "config", "created_at", "updated_at", "created_by", "updated_by")
 
     @admin.display(description="Scope")
     def scope(self, obj):
