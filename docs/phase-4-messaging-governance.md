@@ -25,6 +25,7 @@ All management endpoints require JWT authentication and the messaging.policy.man
 - PATCH /api/messaging/policy/ with organisation_id and permitted policy fields
 - POST /api/messaging/consents/ to record consent for a known contact
 - POST /api/messaging/consents/<id>/revoke/ with organisation_id
+- POST /api/messaging/templates/ to register a template as pending; only Meta approval synchronisation should mark it approved
 
 Public Meta callback:
 
