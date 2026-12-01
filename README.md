@@ -2,7 +2,7 @@
 
 An extensible, multi-organisation communications and automation platform built by **BAGOVI TECHNOLOGIES**.
 
-> **Status:** Phase 2 identity and organisation foundations are verified. Phase 3 includes the integration registry, encrypted credential vault, server-side execution boundary, Meta WhatsApp and OpenAI-compatible adapters, and an administrator integration control centre. Outbound messaging workflows, webhook operations monitoring, email delivery, MFA and production hardening remain outstanding.
+> **Status:** Phase 2 identity and organisation foundations are verified. Phase 3 includes the integration registry, encrypted credential vault, server-side execution boundary, Meta WhatsApp and OpenAI-compatible adapters, and an administrator integration control centre. Outbound text orchestration is implemented as a controlled beta foundation. Template synchronisation, email delivery, MFA, retention automation, full operator UI and production hardening remain outstanding.
 
 ## Product direction
 
@@ -38,7 +38,7 @@ The system is not intended to be a single-purpose chatbot. Integrations and orga
 - Official Meta WhatsApp Cloud API outbound text adapter (provider operation only; no public send endpoint).
 - HTTPS-only OpenAI-compatible chat-completions adapter.
 - Central organisation messaging policy, purpose-specific consent records, approved-template registry and 24-hour customer service window checks.
-- Signed Meta webhook verification, payload validation, tenant binding, idempotent event ingestion and minimal metadata storage (message bodies are not retained).
+- Signed Meta webhook verification, payload validation, tenant binding, idempotent event ingestion and inbound-body minimisation (inbound message bodies are not persisted).\n- Durable outbound text queue with tenant-scoped idempotency, policy re-check immediately before dispatch, Redis rate limiting, bounded retries and Celery recovery sweep.\n- Delivery status reconciliation from Meta webhooks and read-only outbound operations listing.
 - PostgreSQL/Redis/Celery development services.
 
 ## Phase 2 API
@@ -90,7 +90,18 @@ See [Phase 4 messaging governance](docs/phase-4-messaging-governance.md) for the
 | POST | /messaging/templates/ | Register a template as pending Meta approval |
 | GET / POST | /webhooks/meta/{integration-uuid}/ | Verify Meta callback or ingest signed webhook events |
 
-Webhook callbacks are public but require Meta challenge verification or a valid HMAC signature. Management endpoints require JWT authentication and the messaging.policy.manage capability. No outbound send endpoint is exposed yet.
+Webhook callbacks are public but require Meta challenge verification or a valid HMAC signature. Management endpoints require JWT authentication and the messaging.policy.manage capability. Outbound enqueueing requires JWT authentication, messaging.send capability, recorded purpose-specific consent and an enabled organisation policy. The enqueue endpoint returns an opaque message ID; the message body is not returned in operations listings.
+
+
+## Phase 5 outbound orchestration
+
+The outbound text API is available at `POST /api/messaging/messages/`. Supply `organisation_id`, `integration_id`, `recipient_wa_id`, `purpose`, `body` and a client-generated `idempotency_key`. Requests are rejected unless the recipient is a known contact, the organisation policy allows the message, the required consent exists, the integration is active and the Redis-backed organisation/integration rate limit is available.
+
+The Celery worker re-evaluates policy immediately before the Meta Cloud API call. Task messages contain only the persisted outbound-message UUID; credentials are resolved inside the worker through the integration execution boundary. Transient provider failures receive bounded exponential retries; permanent errors become failed records. Celery beat periodically recovers queued work and stale processing leases.
+
+Use `GET /api/messaging/messages/?organisation_id={uuid}` to inspect the latest 100 message records, optionally filtered by status. The response deliberately omits message bodies and credentials. Meta delivery webhooks reconcile accepted, delivered, read and failed states without downgrading terminal delivery states.
+
+The current outbound implementation supports text messages only. Approved template registration exists, but authoritative Meta template synchronisation and template dispatch are not yet complete. Outbound message bodies are retained in PostgreSQL while needed for retries and delivery; define and enable an organisation-specific retention schedule before production use. Do not treat the platform as production-ready until template lifecycle, data retention/erasure, MFA, monitoring, load testing, backup restoration and independent security review are complete.
 
 ## Local development
 
