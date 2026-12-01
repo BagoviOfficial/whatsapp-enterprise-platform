@@ -2,7 +2,7 @@
 
 An extensible, multi-organisation communications and automation platform built by **BAGOVI TECHNOLOGIES**.
 
-> **Status:** Initial architecture and repository foundation. Not yet production-ready.
+> **Status:** Phase 2 identity and organisation foundations implemented in source. Database migrations, runtime verification and production hardening remain outstanding.
 
 ## Product direction
 
@@ -10,66 +10,67 @@ The platform is designed around the official **Meta WhatsApp Cloud API**. It wil
 
 The system is not intended to be a single-purpose chatbot. Integrations and organisation-specific behaviour must remain configurable and replaceable.
 
-## Planned technology
+## Technology
 
-- **Backend:** Python, Django and Django REST Framework
+- **Backend:** Python, Django 5.2 and Django REST Framework
 - **Database:** PostgreSQL
 - **Background processing and cache:** Celery and Redis
-- **Frontend:** React with TypeScript
+- **Frontend:** React 19 and TypeScript
+- **Authentication:** Short-lived JWT access tokens and rotating refresh tokens
 - **Messaging:** Meta WhatsApp Cloud API (official API only)
-- **Deployment:** Docker Compose for development; production deployment documented separately
+- **Development:** Docker Compose
 
-## Architectural principles
+## Implemented foundation
 
-1. Modular Django apps with explicit domain boundaries.
-2. Organisation-aware data access and tenant isolation.
-3. Role-based access control and auditable administrative actions.
-4. Secrets encrypted at rest and never returned in plaintext by configuration APIs.
-5. Webhook signature verification, idempotent event handling and asynchronous processing.
-6. Consent, opt-out and messaging-policy enforcement before outbound sends.
-7. Provider adapters for AI services; no hard dependency on a single model vendor.
-8. Automated tests, migrations and operational health checks before release.
+- Modular Django apps for accounts, organisations and audit.
+- UUID-based, email-authenticated custom user model.
+- Platform superuser separation from organisation membership roles.
+- Organisation records and owner/admin/supervisor/agent/analyst membership roles.
+- Tenant-scoped organisation listing and detail access.
+- Organisation creation with atomic owner membership creation.
+- Single-use, 72-hour invitation tokens stored as SHA-256 digests.
+- Central audit event service and read-only Django admin view.
+- React dashboard shell and PostgreSQL/Redis/Celery development services.
 
-## Repository map (planned)
+## Phase 2 API
 
-```text
-backend/
-  config/                 Django project configuration
-  apps/
-    accounts/             Users, roles and authentication
-    organisations/        Organisations and tenant membership
-    integrations/         WhatsApp and AI provider configuration
-    messaging/            Conversations, messages and delivery state
-    contacts/             Contacts, consent and suppression
-    webhooks/             Verified inbound Meta webhook events
-    automation/           Rules, queues and workflows
-    campaigns/            Campaign planning and execution
-    audit/                Administrative and security audit trail
-frontend/
-  src/
-    app/
-    features/
-    components/
-docs/
-  architecture.md
-  security.md
-  development.md
-infra/
-```
+All paths are prefixed with /api.
 
-The actual structure will be introduced incrementally and kept aligned with implemented code.
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| POST | /auth/register/ | Create an inactive pending account |
+| POST | /auth/token/ | Obtain JWT tokens using email and password |
+| POST | /auth/token/refresh/ | Rotate a refresh token and obtain a new access token |
+| POST | /auth/token/blacklist/ | Blacklist a refresh token |
+| GET | /auth/me/ | Retrieve the authenticated user's profile |
+| GET / POST | /organisations/ | List accessible organisations / create an organisation |
+| GET | /organisations/{id}/ | Retrieve an accessible organisation |
+| GET | /organisations/{id}/members/ | List active members (owner/admin or platform superuser) |
+| POST | /organisations/{id}/invitations/ | Issue a member invitation (owner/admin or platform superuser) |
+| POST | /organisations/invitations/accept/ | Accept an invitation and activate/create the invited account |
 
-## Getting started
+Protected endpoints require an Authorization header with a Bearer access token. The invitation acceptance endpoint requires a valid invitation token; new or inactive users provide a password, while an existing active user must authenticate as the invited account.
 
-The development environment and application bootstrap instructions will be added with the first runnable backend and frontend milestones. Do not deploy this initial repository foundation to production.
+The invitation endpoint returns the raw token once for a trusted delivery service to email. Email delivery is not yet configured. Public registration creates inactive accounts; invitation acceptance is the implemented activation path.
 
-## Configuration
+## Local development
 
-Runtime credentials belong in environment variables or the encrypted integration-settings service. Never commit real Meta access tokens, app secrets, webhook verification tokens, AI API keys, database passwords or production environment files.
+1. Copy .env.example to .env and replace all local placeholder secrets.
+2. Run docker compose up --build.
+3. Apply and verify migrations before using the API. The initial migration files and automated runtime verification are still to be completed.
 
-## Security reporting
+Do not deploy this repository to production yet. See docs/security.md and docs/phase-2.md for current controls and outstanding work.
 
-Do not publish exploitable details or credentials in public issues. Report suspected vulnerabilities privately to the repository maintainers.
+## Security principles
+
+1. Organisation IDs supplied by clients are selectors, never proof of access.
+2. Every tenant-owned queryset must be scoped to the authenticated user's active membership.
+3. Secrets must be encrypted at rest and never returned in plaintext by configuration APIs.
+4. Webhook signatures, consent and messaging policies must be enforced centrally.
+5. Administrative and security-sensitive operations must be auditable.
+6. Automated tests, migrations, backups and recovery checks are release requirements.
+
+Never commit real Meta access tokens, app secrets, webhook verification tokens, AI API keys, database passwords or production environment files.
 
 ---
 
