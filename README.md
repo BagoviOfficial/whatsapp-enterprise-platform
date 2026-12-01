@@ -2,7 +2,7 @@
 
 An extensible, multi-organisation communications and automation platform built by **BAGOVI TECHNOLOGIES**.
 
-> **Status:** Phase 2 identity and organisation foundations implemented in source. Database migrations, runtime verification and production hardening remain outstanding.
+> **Status:** Phase 2 identity and organisation foundations, permanent initial migrations and CI verification are in place. Email delivery, MFA and production hardening remain outstanding.
 
 ## Product direction
 
@@ -57,9 +57,11 @@ The invitation endpoint returns the raw token once for a trusted delivery servic
 
 1. Copy .env.example to .env and replace all local placeholder secrets.
 2. Run docker compose up --build.
-3. Apply and verify migrations before using the API. The initial migration files and automated runtime verification are still to be completed.
+3. Verify migration state with `python manage.py makemigrations --check --dry-run`.
+4. Apply the committed migrations with `python manage.py migrate --noinput`.
+5. Run the backend suite with `python manage.py test`.
 
-Do not deploy this repository to production yet. See docs/security.md and docs/phase-2.md for current controls and outstanding work.
+GitHub Actions currently verifies Django system checks, migration consistency, PostgreSQL migration application, backend tests and the React production build. Do not deploy this repository to production yet. See docs/security.md and docs/phase-2.md for current controls and outstanding work.
 
 ## Security principles
 
