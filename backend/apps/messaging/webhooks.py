@@ -21,9 +21,12 @@ WA_ID_PATTERN = re.compile(r"^[1-9][0-9]{7,14}$")
 
 
 def _context(integration_id):
+    integration = Integration.objects.filter(pk=integration_id).only("pk", "organisation_id").first()
+    if integration is None or integration.organisation_id is None:
+        raise IntegrationExecutionError("Organisation-scoped integration not found.")
     return get_execution_context(
         integration_id=integration_id,
-        organisation_id=None,
+        organisation_id=integration.organisation_id,
         expected_provider="meta_whatsapp",
     )
 
@@ -97,11 +100,32 @@ class MetaWebhookView(APIView):
             return HttpResponse(status=400)
 
         expected_phone_id = context.credentials.get("phone_number_id")
+        if not isinstance(expected_phone_id, str) or not expected_phone_id:
+            return HttpResponse(status=403)
+        entries = payload.get("entry", [])
+        if not isinstance(entries, list):
+            return HttpResponse(status=400)
+        # Validate every subscribed phone number before recording any event.
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            changes = entry.get("changes", [])
+            if not isinstance(changes, list):
+                return HttpResponse(status=400)
+            for change in changes:
+                if not isinstance(change, dict):
+                    continue
+                value = change.get("value")
+                if not isinstance(value, dict):
+                    continue
+                metadata = value.get("metadata") or {}
+                if not isinstance(metadata, dict) or metadata.get("phone_number_id") != expected_phone_id:
+                    return HttpResponse(status=403)
         digest = hashlib.sha256(body).hexdigest()
         recorded = 0
         integration = Integration.objects.get(pk=integration_id)
         with transaction.atomic():
-            for entry in payload.get("entry", []):
+            for entry in entries:
                 if not isinstance(entry, dict):
                     continue
                 for change in entry.get("changes", []):
@@ -110,16 +134,19 @@ class MetaWebhookView(APIView):
                     value = change.get("value")
                     if not isinstance(value, dict):
                         continue
-                    metadata = value.get("metadata") or {}
-                    if metadata.get("phone_number_id") != expected_phone_id:
-                        return HttpResponse(status=403)
-
-                    contacts = {
-                        item.get("wa_id"): item.get("profile", {}).get("name", "")
-                        for item in value.get("contacts", [])
-                        if isinstance(item, dict) and isinstance(item.get("wa_id"), str)
-                    }
-                    for message in value.get("messages", []):
+                    contact_items = value.get("contacts", [])
+                    if not isinstance(contact_items, list):
+                        contact_items = []
+                    contacts = {}
+                    for item in contact_items:
+                        if not isinstance(item, dict) or not isinstance(item.get("wa_id"), str):
+                            continue
+                        profile = item.get("profile") or {}
+                        contacts[item["wa_id"]] = profile.get("name", "") if isinstance(profile, dict) else ""
+                    messages = value.get("messages", [])
+                    if not isinstance(messages, list):
+                        messages = []
+                    for message in messages:
                         if not isinstance(message, dict):
                             continue
                         external_id = message.get("id")
@@ -157,7 +184,10 @@ class MetaWebhookView(APIView):
                                     contact.display_name = str(contacts[wa_id])[:160]
                                 contact.save(update_fields=["last_inbound_at", "last_inbound_message_id", "display_name", "updated_at"])
 
-                    for item in value.get("statuses", []):
+                    statuses = value.get("statuses", [])
+                    if not isinstance(statuses, list):
+                        statuses = []
+                    for item in statuses:
                         if not isinstance(item, dict):
                             continue
                         external_id = item.get("id")
