@@ -35,10 +35,13 @@ Platform Super Administrators bypass organisation capability checks. This role i
 - The audit model blocks normal instance updates/deletes and the admin UI is read-only. This is not tamper-proof against direct database access; production must export audit events to protected central logging.
 - The capability map is groundwork for subsequent feature endpoints. Each new endpoint must explicitly apply the appropriate capability check and organisation-scoped queryset.
 
-## Outstanding before Phase 2 can be called complete
+## Migration and CI verification
 
-- Generate and commit initial Django migrations for the custom user, organisation, membership, invitation and audit models.
-- Run Django system checks, migrations and the complete test suite against PostgreSQL.
+Permanent initial migrations are committed for the custom user, organisation, membership, invitation and audit models. The GitHub Actions backend job now checks that model state matches committed migrations, applies all migrations against PostgreSQL 17, and runs the Django test suite. The frontend job installs dependencies and completes a React production build.
+
+The latest verified workflow run completed successfully: [Application CI](https://github.com/BagoviOfficial/whatsapp-enterprise-platform/actions/runs/46675898772).
+
+## Outstanding before Phase 2 can be called complete
 - Add email verification and transactional invitation email delivery.
 - Add MFA for platform Super Administrators.
 - Add an operational bootstrap procedure for the first platform Super Administrator.
