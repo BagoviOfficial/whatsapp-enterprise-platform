@@ -6,7 +6,7 @@ from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
 from apps.organisations.models import Membership, Organisation
-from .crypto import CredentialDecryptionError, decrypt_credentials, encrypt_credentials
+from .crypto import CredentialDecryptionError, decrypt_credentials, encrypt_credentials, rotate_credentials
 from .models import Integration, IntegrationCredential
 
 User = get_user_model()
@@ -101,3 +101,29 @@ class IntegrationVaultTests(TestCase):
             self.assertNotIn("encrypted_payload", response.data)
             stored = IntegrationCredential.objects.get(integration=self.integration)
             self.assertNotIn("secret-value", stored.encrypted_payload)
+
+    def test_credentials_can_be_rotated_to_a_new_active_key(self):
+        from django.test import override_settings as apply_settings
+        second_key = test_key()
+        with apply_settings(**self.key_settings):
+            version, envelope = encrypt_credentials(self.integration, {"api_key": "rotation-secret"})
+            IntegrationCredential.objects.create(
+                integration=self.integration, key_version=version, encrypted_payload=envelope
+            )
+        rotated_settings = {
+            "INTEGRATION_CREDENTIAL_KEYS": {"test-v1": self.key, "test-v2": second_key},
+            "INTEGRATION_CREDENTIAL_ACTIVE_KEY": "test-v2",
+        }
+        with apply_settings(**rotated_settings):
+            new_version = rotate_credentials(self.integration)
+            self.assertEqual(new_version, "test-v2")
+            self.assertEqual(decrypt_credentials(self.integration), {"api_key": "rotation-secret"})
+
+    def test_plaintext_secret_fields_are_rejected_from_registry_config(self):
+        from .serializers import IntegrationCreateSerializer
+        serializer = IntegrationCreateSerializer(data={
+            "provider": "openai", "slug": "unsafe", "display_name": "Unsafe config",
+            "config": {"api_key": "must-not-be-plaintext"},
+        })
+        self.assertFalse(serializer.is_valid())
+        self.assertIn("config", serializer.errors)
