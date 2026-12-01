@@ -1,19 +1,16 @@
 from rest_framework.permissions import BasePermission
-from .models import Membership
+from .rbac import has_org_capability
 
-class IsOrganisationManager(BasePermission):
+class HasOrganisationCapability(BasePermission):
+    message = "Your organisation role does not grant this capability."
+    def has_permission(self, request, view):
+        capability = getattr(view, "required_capability", None)
+        organisation_id = view.kwargs.get("organisation_id")
+        return bool(capability and organisation_id and has_org_capability(request.user, organisation_id, capability))
+
+class IsOrganisationManager(HasOrganisationCapability):
     message = "Organisation owner or administrator privileges are required."
     def has_permission(self, request, view):
-        if not request.user.is_authenticated:
-            return False
-        if request.user.is_superuser and request.user.is_active:
-            return True
+        capability = getattr(view, "required_capability", "members.manage")
         organisation_id = view.kwargs.get("organisation_id")
-        if not organisation_id:
-            return False
-        return Membership.objects.filter(
-            organisation_id=organisation_id,
-            user=request.user,
-            status=Membership.Status.ACTIVE,
-            role__in=[Membership.Role.OWNER, Membership.Role.ADMIN],
-        ).exists()
+        return bool(organisation_id and has_org_capability(request.user, organisation_id, capability))
