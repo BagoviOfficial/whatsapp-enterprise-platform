@@ -42,11 +42,13 @@ class OrganisationDetailView(generics.RetrieveAPIView):
 class MembershipListView(generics.ListAPIView):
     serializer_class = MembershipSerializer
     permission_classes = [permissions.IsAuthenticated, IsOrganisationManager]
+    required_capability = "members.manage"
     def get_queryset(self):
         return Membership.objects.filter(organisation_id=self.kwargs["organisation_id"], status=Membership.Status.ACTIVE).select_related("user", "organisation")
 
 class InviteMemberView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsOrganisationManager]
+    required_capability = "members.manage"
     def post(self, request, organisation_id):
         email = str(request.data.get("email", "")).strip().lower()
         role = request.data.get("role", Membership.Role.AGENT)
