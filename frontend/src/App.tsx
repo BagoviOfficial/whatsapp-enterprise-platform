@@ -1,4 +1,5 @@
-import { FormEvent, useCallback, useState } from "react";
+import { useCallback, useState } from "react";
+import type { FormEvent } from "react";
 
 type Integration = {
   id: string;
@@ -35,7 +36,6 @@ export default function App() {
       headers: {
         "Content-Type": "application/json",
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...options.headers,
       },
     });
     const body = response.status === 204 ? null : await response.json().catch(() => null);
