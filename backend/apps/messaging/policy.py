@@ -96,7 +96,13 @@ def evaluate_outbound_message(
         ).first()
         if template is None:
             return PolicyDecision(False, "template_not_approved", "The selected template is not recorded as approved.")
-        if purpose == WhatsAppConsent.Purpose.MARKETING and template.category != WhatsAppTemplate.Category.MARKETING:
-            return PolicyDecision(False, "template_category_mismatch", "The approved template category does not match the message purpose.")
+        expected_categories = {
+            WhatsAppConsent.Purpose.MARKETING: WhatsAppTemplate.Category.MARKETING,
+            WhatsAppConsent.Purpose.UTILITY: WhatsAppTemplate.Category.UTILITY,
+            WhatsAppConsent.Purpose.AUTHENTICATION: WhatsAppTemplate.Category.AUTHENTICATION,
+            WhatsAppConsent.Purpose.SERVICE: WhatsAppTemplate.Category.UTILITY,
+        }
+        if template.category != expected_categories[purpose] or template.approved_at is None:
+            return PolicyDecision(False, "template_category_mismatch", "The approved template category does not match the message purpose or approval record.")
 
     return PolicyDecision(True, "allowed", "The message satisfies the configured policy.")
