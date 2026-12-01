@@ -2,7 +2,7 @@
 
 An extensible, multi-organisation communications and automation platform built by **BAGOVI TECHNOLOGIES**.
 
-> **Status:** Phase 2 identity and organisation foundations are verified. Phase 3 includes the integration registry, encrypted credential vault, server-side execution boundary, Meta WhatsApp and OpenAI-compatible adapters, and an administrator integration control centre. Messaging workflows, inbound webhooks, email delivery, MFA and production hardening remain outstanding.
+> **Status:** Phase 2 identity and organisation foundations are verified. Phase 3 includes the integration registry, encrypted credential vault, server-side execution boundary, Meta WhatsApp and OpenAI-compatible adapters, and an administrator integration control centre. Outbound messaging workflows, webhook operations monitoring, email delivery, MFA and production hardening remain outstanding.
 
 ## Product direction
 
@@ -33,7 +33,12 @@ The system is not intended to be a single-purpose chatbot. Integrations and orga
 - Organisation creation with atomic owner membership creation.
 - Single-use, 72-hour invitation tokens stored as SHA-256 digests.
 - Central audit event service and read-only Django admin view.
-- React administrator control centre for sign-in, scoped integration management, status changes and encrypted credential submission.\n- Server-side execution service enforcing tenant scope, active status, provider identity and credential availability.\n- Official Meta WhatsApp Cloud API outbound text adapter (provider operation only; no public send endpoint).\n- HTTPS-only OpenAI-compatible chat-completions adapter.\n- PostgreSQL/Redis/Celery development services.
+- React administrator control centre for sign-in, scoped integration management, status changes and encrypted credential submission.
+- Server-side execution service enforcing tenant scope, active status, provider identity and credential availability.\n- Official Meta WhatsApp Cloud API outbound text adapter (provider operation only; no public send endpoint).
+- HTTPS-only OpenAI-compatible chat-completions adapter.
+- Central organisation messaging policy, purpose-specific consent records, approved-template registry and 24-hour customer service window checks.
+- Signed Meta webhook verification, payload validation, tenant binding, idempotent event ingestion and minimal metadata storage (message bodies are not retained).
+- PostgreSQL/Redis/Celery development services.
 
 ## Phase 2 API
 
@@ -80,7 +85,7 @@ The registry's `config` field is for non-secret settings only. Credential materi
 4. Apply the committed migrations with `python manage.py migrate --noinput`.
 5. Run the backend suite with `python manage.py test`.
 
-GitHub Actions currently verifies Django system checks, migration consistency, PostgreSQL migration application, backend tests and the React production build. Do not deploy this repository to production yet. Provider adapters are not yet connected to an audited messaging workflow. See docs/security.md, docs/phase-2.md, docs/phase-3-integration-vault.md and docs/phase-3-execution-and-providers.md for current controls and outstanding work.
+GitHub Actions currently verifies Django system checks, migration consistency, PostgreSQL migration application, backend tests and the React production build. Do not deploy this repository to production yet. Provider adapters are not yet exposed through an outbound messaging endpoint; policy evaluation and signed inbound webhook ingestion are implemented as backend foundations. See docs/security.md, docs/phase-2.md, docs/phase-3-integration-vault.md and docs/phase-3-execution-and-providers.md for current controls and outstanding work.
 
 ## Security principles
 
