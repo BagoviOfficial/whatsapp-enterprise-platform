@@ -16,7 +16,7 @@ from apps.integrations.execution import IntegrationExecutionError, get_execution
 from apps.integrations.models import Integration
 from apps.organisations.models import Organisation
 from apps.audit.services import record_event
-from .models import WebhookEvent, WhatsAppConsent, WhatsAppContact
+from .models import OutboundMessage, WebhookEvent, WhatsAppConsent, WhatsAppContact
 
 
 MAX_WEBHOOK_BYTES = 1_048_576
@@ -52,6 +52,47 @@ def _signature_valid(body, signature, app_secret):
         app_secret.encode("utf-8"), body, hashlib.sha256
     ).hexdigest()
     return hmac.compare_digest(expected, signature)
+
+
+def _update_outbound_status(*, integration, external_id, status_value, event_at):
+    """Apply monotonic provider delivery transitions without exposing webhook payloads."""
+    message = OutboundMessage.objects.select_for_update().filter(
+        integration=integration, provider_message_id=external_id
+    ).first()
+    if message is None:
+        return False
+    if status_value == "sent":
+        if message.status in {OutboundMessage.Status.QUEUED, OutboundMessage.Status.PROCESSING}:
+            message.status = OutboundMessage.Status.ACCEPTED
+            message.accepted_at = event_at
+        else:
+            return False
+    elif status_value == "delivered":
+        if message.status in {OutboundMessage.Status.READ, OutboundMessage.Status.DELIVERED,
+                              OutboundMessage.Status.CANCELLED, OutboundMessage.Status.FAILED}:
+            return False
+        message.status = OutboundMessage.Status.DELIVERED
+        message.delivered_at = event_at
+    elif status_value == "read":
+        if message.status in {OutboundMessage.Status.READ, OutboundMessage.Status.CANCELLED,
+                              OutboundMessage.Status.FAILED}:
+            return False
+        message.status = OutboundMessage.Status.READ
+        message.read_at = event_at
+    elif status_value == "failed":
+        if message.status in {OutboundMessage.Status.DELIVERED, OutboundMessage.Status.READ,
+                              OutboundMessage.Status.CANCELLED, OutboundMessage.Status.FAILED}:
+            return False
+        message.status = OutboundMessage.Status.FAILED
+        message.failed_at = event_at
+        message.error_code = "provider_delivery_failed"
+    else:
+        return False
+    message.save(update_fields=[
+        "status", "accepted_at", "delivered_at", "read_at", "failed_at",
+        "error_code", "updated_at",
+    ])
+    return True
 
 
 class MetaWebhookView(APIView):
@@ -239,5 +280,10 @@ class MetaWebhookView(APIView):
                         )
                         if created:
                             recorded += 1
+                            event_at = _timestamp(item.get("timestamp")) or timezone.now()
+                            _update_outbound_status(
+                                integration=integration, external_id=external_id,
+                                status_value=status_value, event_at=event_at,
+                            )
 
         return JsonResponse({"status": "accepted", "events_recorded": recorded})
