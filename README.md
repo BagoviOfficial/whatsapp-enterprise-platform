@@ -2,7 +2,7 @@
 
 An extensible, multi-organisation communications and automation platform built by **BAGOVI TECHNOLOGIES**.
 
-> **Status:** Phase 2 identity and organisation foundations, permanent initial migrations and CI verification are in place. Email delivery, MFA and production hardening remain outstanding.
+> **Status:** Phase 2 identity, organisation and migration foundations are verified. Phase 3 now includes the integration registry and encrypted credential vault. Provider adapters, email delivery, MFA and production hardening remain outstanding.
 
 ## Product direction
 
@@ -22,7 +22,10 @@ The system is not intended to be a single-purpose chatbot. Integrations and orga
 
 ## Implemented foundation
 
-- Modular Django apps for accounts, organisations and audit.
+- Modular Django apps for accounts, organisations, audit and integrations.
+- Provider-agnostic integration registry with platform and organisation scopes.
+- AES-256-GCM encrypted credential storage, versioned keyring and per-integration key rotation.
+- Secret-free credential API responses, audit events and plaintext-secret field guardrails.
 - UUID-based, email-authenticated custom user model.
 - Platform superuser separation from organisation membership roles.
 - Organisation records and owner/admin/supervisor/agent/analyst membership roles.
@@ -53,6 +56,22 @@ Protected endpoints require an Authorization header with a Bearer access token. 
 
 The invitation endpoint returns the raw token once for a trusted delivery service to email. Email delivery is not yet configured. Public registration creates inactive accounts; invitation acceptance is the implemented activation path.
 
+## Phase 3 integration registry and vault
+
+Integration registry and credential-management routes are prefixed with `/api/integrations/`. See [Phase 3 vault operations](docs/phase-3-integration-vault.md) for API usage, environment key provisioning, rotation and security boundaries.
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| GET | /integrations/?organisation_id={uuid} | List integrations in an organisation |
+| POST | /integrations/ | Create an organisation integration |
+| GET | /integrations/?scope=platform | List platform integrations (Super Administrator only) |
+| POST | /integrations/ | Create a platform integration with scope=platform |
+| GET / PATCH | /integrations/{id}/ | Read or update integration metadata |
+| PUT / DELETE | /integrations/{id}/credentials/ | Store/replace or delete encrypted credentials |
+| POST | /integrations/{id}/credentials/rotate/ | Re-encrypt credentials using the active key |
+
+The registry's `config` field is for non-secret settings only. Credential material belongs in the encrypted credentials endpoint. Encryption keys must be injected from deployment secrets management and must never be committed to the repository or stored in PostgreSQL.
+
 ## Local development
 
 1. Copy .env.example to .env and replace all local placeholder secrets.
@@ -61,7 +80,7 @@ The invitation endpoint returns the raw token once for a trusted delivery servic
 4. Apply the committed migrations with `python manage.py migrate --noinput`.
 5. Run the backend suite with `python manage.py test`.
 
-GitHub Actions currently verifies Django system checks, migration consistency, PostgreSQL migration application, backend tests and the React production build. Do not deploy this repository to production yet. See docs/security.md and docs/phase-2.md for current controls and outstanding work.
+GitHub Actions currently verifies Django system checks, migration consistency, PostgreSQL migration application, backend tests and the React production build. Do not deploy this repository to production yet. See docs/security.md, docs/phase-2.md and docs/phase-3-integration-vault.md for current controls and outstanding work.
 
 ## Security principles
 
