@@ -39,6 +39,7 @@ INSTALLED_APPS = [
     "apps.organisations.apps.OrganisationsConfig",
     "apps.audit.apps.AuditConfig",
     "apps.integrations.apps.IntegrationsConfig",
+    "apps.messaging.apps.MessagingConfig",
 ]
 
 MIDDLEWARE = [
