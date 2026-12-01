@@ -1,7 +1,7 @@
 from .models import Membership
 
 ROLE_CAPABILITIES = {
-    Membership.Role.OWNER: frozenset({"organisation.manage", "members.manage", "integrations.manage", "inbox.view", "inbox.reply", "inbox.assign", "contacts.view", "contacts.manage", "campaigns.manage", "reports.view", "audit.view"}),
+    Membership.Role.OWNER: frozenset({"organisation.manage", "members.manage", "integrations.manage", "messaging.policy.manage", "inbox.view", "inbox.reply", "inbox.assign", "contacts.view", "contacts.manage", "campaigns.manage", "reports.view", "audit.view"}),
     Membership.Role.ADMIN: frozenset({"organisation.manage", "members.manage", "integrations.manage", "inbox.view", "inbox.reply", "inbox.assign", "contacts.view", "contacts.manage", "campaigns.manage", "reports.view", "audit.view"}),
     Membership.Role.SUPERVISOR: frozenset({"inbox.view", "inbox.reply", "inbox.assign", "contacts.view", "reports.view"}),
     Membership.Role.AGENT: frozenset({"inbox.view", "inbox.reply", "contacts.view"}),
