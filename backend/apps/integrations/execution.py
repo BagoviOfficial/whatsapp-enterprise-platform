@@ -55,3 +55,21 @@ def get_execution_context(*, integration_id, organisation_id=None, expected_prov
         config=dict(integration.config or {}),
         credentials=credentials,
     )
+
+
+
+def prepare_provider_execution(*, integration_id, organisation_id=None, expected_provider=None):
+    """Return a validated adapter/context pair for trusted application services."""
+    from .providers.registry import get_adapter
+
+    context = get_execution_context(
+        integration_id=integration_id,
+        organisation_id=organisation_id,
+        expected_provider=expected_provider,
+    )
+    try:
+        adapter = get_adapter(context.provider)
+        adapter.validate(context)
+    except ValueError as exc:
+        raise IntegrationExecutionError("No compatible provider adapter is available.") from exc
+    return adapter, context
