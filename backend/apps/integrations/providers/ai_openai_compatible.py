@@ -46,6 +46,8 @@ class OpenAICompatibleAdapter(ProviderAdapter):
             raise ProviderError(f"AI provider returned HTTP {exc.code}.") from None
         except (URLError, TimeoutError, OSError, ValueError):
             raise ProviderError("AI provider request failed.") from None
+        if not isinstance(data, dict):
+            raise ProviderError("AI provider returned an unsupported response.")
         try:
             content = data["choices"][0]["message"]["content"]
         except (KeyError, IndexError, TypeError):
