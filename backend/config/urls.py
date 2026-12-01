@@ -13,4 +13,5 @@ urlpatterns = [
     path("api/auth/", include("apps.accounts.urls")),
     path("api/organisations/", include("apps.organisations.urls")),
     path("api/integrations/", include("apps.integrations.urls")),
+    path("api/webhooks/", include("apps.messaging.urls")),
 ]
