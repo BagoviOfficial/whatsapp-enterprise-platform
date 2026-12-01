@@ -100,6 +100,31 @@ class MessagingEngineTests(TestCase):
             )
         self.assertEqual(response.status_code, 403)
 
+    def test_opt_out_keyword_revokes_all_existing_consent_purposes(self):
+        contact = WhatsAppContact.objects.create(
+            organisation=self.organisation, integration=self.integration, wa_id="254712345678"
+        )
+        consent = WhatsAppConsent.objects.create(
+            contact=contact, purpose="marketing", status="granted", granted_at=timezone.now()
+        )
+        payload = {
+            "object": "whatsapp_business_account",
+            "entry": [{"changes": [{"value": {
+                "metadata": {"phone_number_id": "123456789012345"},
+                "messages": [{"from": "254712345678", "id": "wamid.optout-001", "timestamp": str(int(time.time())), "type": "text", "text": {"body": "STOP"}}],
+            }}]}],
+        }
+        body = json.dumps(payload).encode()
+        with override_settings(**self.key_settings):
+            response = self.client.post(
+                f"/api/webhooks/meta/{self.integration.pk}/", data=body,
+                content_type="application/json", HTTP_X_HUB_SIGNATURE_256=self.sign(body),
+            )
+        self.assertEqual(response.status_code, 200)
+        consent.refresh_from_db()
+        self.assertEqual(consent.status, WhatsAppConsent.Status.REVOKED)
+        self.assertIsNotNone(consent.revoked_at)
+
     def test_policy_fails_closed_until_enabled_and_requires_consent(self):
         contact = WhatsAppContact.objects.create(
             organisation=self.organisation, integration=self.integration, wa_id="254712345678",
