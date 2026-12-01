@@ -12,7 +12,8 @@ class OrganisationSerializer(serializers.ModelSerializer):
 class OrganisationCreateSerializer(serializers.ModelSerializer):
     class Meta:
         model = Organisation
-        fields = ("name", "legal_name", "email", "phone_number")
+        fields = ("id", "name", "slug", "legal_name", "email", "phone_number", "status", "created_at")
+        read_only_fields = ("id", "slug", "status", "created_at")
     @transaction.atomic
     def create(self, validated_data):
         base = slugify(validated_data["name"])[:170] or "organisation"
