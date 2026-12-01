@@ -138,7 +138,7 @@ class MessagingEngineTests(TestCase):
     def test_policy_requires_approved_template_outside_24_hour_window(self):
         contact = WhatsAppContact.objects.create(
             organisation=self.organisation, integration=self.integration, wa_id="254712345678",
-            last_inbound_at=timezone.now() - timezone.timedelta(hours=25),
+            last_inbound_at=timezone.now() - __import__("datetime").timedelta(hours=25),
         )
         WhatsAppConsent.objects.create(contact=contact, purpose="utility", status="granted")
         MessagingPolicy.objects.create(organisation=self.organisation, enabled=True)
