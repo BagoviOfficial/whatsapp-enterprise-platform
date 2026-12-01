@@ -49,9 +49,9 @@ jobs:
       - name: Django system checks
         working-directory: backend
         run: python manage.py check
-      - name: Generate temporary migrations for CI validation
+      - name: Verify migrations are committed and current
         working-directory: backend
-        run: python manage.py makemigrations --verbosity 3
+        run: python manage.py makemigrations --check --dry-run
       - name: Apply database migrations
         working-directory: backend
         run: python manage.py migrate --noinput
