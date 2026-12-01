@@ -9,6 +9,7 @@ from apps.audit.services import record_event
 from apps.organisations.rbac import has_org_capability
 from apps.organisations.models import Organisation
 from .crypto import (
+    CredentialDecryptionError,
     CredentialEncryptionError,
     encrypt_credentials,
     rotate_credentials,
