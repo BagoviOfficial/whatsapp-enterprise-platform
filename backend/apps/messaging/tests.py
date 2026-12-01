@@ -12,13 +12,15 @@ from rest_framework.test import APIClient
 
 from apps.integrations.crypto import encrypt_credentials
 from apps.integrations.models import Integration, IntegrationCredential
-from apps.organisations.models import Organisation
+from apps.organisations.models import Membership, Organisation
+from django.contrib.auth import get_user_model
 from .models import MessagingPolicy, WhatsAppConsent, WhatsAppContact, WhatsAppTemplate, WebhookEvent
 from .policy import evaluate_outbound_message
 
 
 class MessagingEngineTests(TestCase):
     def setUp(self):
+        self.user_model = get_user_model()
         self.key = base64.urlsafe_b64encode(os.urandom(32)).decode("ascii")
         self.key_settings = {
             "INTEGRATION_CREDENTIAL_KEYS": {"test-v1": self.key},
