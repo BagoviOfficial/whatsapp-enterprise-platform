@@ -19,7 +19,7 @@ class MetaWhatsAppAdapter(ProviderAdapter):
             raise ProviderError("Meta access token is not configured.")
         if not isinstance(phone_id, str) or not re.fullmatch(r"[0-9]{5,30}", phone_id):
             raise ProviderError("Meta phone number ID is invalid or missing.")
-        if not isinstance(version, str) or not re.fullmatch(r"v[0-9]{1,2}\\.[0-9]{1,2}", version):
+        if not isinstance(version, str) or not re.fullmatch(r"v[0-9]{1,2}\.[0-9]{1,2}", version):
             raise ProviderError("Meta Graph API version is invalid.")
         return token, phone_id, version
 
