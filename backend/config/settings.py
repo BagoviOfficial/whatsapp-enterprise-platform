@@ -1,3 +1,4 @@
+import json
 import os
 from datetime import timedelta
 from pathlib import Path
@@ -37,6 +38,7 @@ INSTALLED_APPS = [
     "apps.accounts.apps.AccountsConfig",
     "apps.organisations.apps.OrganisationsConfig",
     "apps.audit.apps.AuditConfig",
+    "apps.integrations.apps.IntegrationsConfig",
 ]
 
 MIDDLEWARE = [
@@ -152,3 +154,7 @@ if not DEBUG:
     SECURE_HSTS_SECONDS = int(os.getenv("SECURE_HSTS_SECONDS", "31536000"))
     SECURE_HSTS_INCLUDE_SUBDOMAINS = env_bool("SECURE_HSTS_INCLUDE_SUBDOMAINS", True)
     SECURE_HSTS_PRELOAD = env_bool("SECURE_HSTS_PRELOAD", False)
+
+# Credential-encryption keys are supplied out-of-band, never stored in PostgreSQL.
+INTEGRATION_CREDENTIAL_KEYS = json.loads(os.getenv("INTEGRATION_CREDENTIAL_KEYS_JSON", "{}"))
+INTEGRATION_CREDENTIAL_ACTIVE_KEY = os.getenv("INTEGRATION_CREDENTIAL_ACTIVE_KEY", "")
