@@ -22,7 +22,7 @@ The system is not intended to be a single-purpose chatbot. Integrations and orga
 
 ## Implemented foundation
 
-- Modular Django apps for accounts, organisations, audit and integrations.
+- Modular Django apps for accounts, organisations, audit, integrations and messaging.
 - Provider-agnostic integration registry with platform and organisation scopes.
 - AES-256-GCM encrypted credential storage, versioned keyring and per-integration key rotation.
 - Secret-free credential API responses, audit events and plaintext-secret field guardrails.
@@ -34,7 +34,8 @@ The system is not intended to be a single-purpose chatbot. Integrations and orga
 - Single-use, 72-hour invitation tokens stored as SHA-256 digests.
 - Central audit event service and read-only Django admin view.
 - React administrator control centre for sign-in, scoped integration management, status changes and encrypted credential submission.
-- Server-side execution service enforcing tenant scope, active status, provider identity and credential availability.\n- Official Meta WhatsApp Cloud API outbound text adapter (provider operation only; no public send endpoint).
+- Server-side execution service enforcing tenant scope, active status, provider identity and credential availability.
+- Official Meta WhatsApp Cloud API outbound text adapter (provider operation only; no public send endpoint).
 - HTTPS-only OpenAI-compatible chat-completions adapter.
 - Central organisation messaging policy, purpose-specific consent records, approved-template registry and 24-hour customer service window checks.
 - Signed Meta webhook verification, payload validation, tenant binding, idempotent event ingestion and minimal metadata storage (message bodies are not retained).
@@ -77,6 +78,20 @@ Integration registry and credential-management routes are prefixed with `/api/in
 
 The registry's `config` field is for non-secret settings only. Credential material belongs in the encrypted credentials endpoint. Encryption keys must be injected from deployment secrets management and must never be committed to the repository or stored in PostgreSQL.
 
+## Phase 4 messaging governance
+
+See [Phase 4 messaging governance](docs/phase-4-messaging-governance.md) for the policy engine, consent records, approved-template registry and signed webhook processing.
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| GET / PATCH | /messaging/policy/ | Read or update organisation messaging policy |
+| POST | /messaging/consents/ | Record purpose-specific consent with evidence |
+| POST | /messaging/consents/{id}/revoke/ | Revoke consent |
+| POST | /messaging/templates/ | Register a template as pending Meta approval |
+| GET / POST | /webhooks/meta/{integration-uuid}/ | Verify Meta callback or ingest signed webhook events |
+
+Webhook callbacks are public but require Meta challenge verification or a valid HMAC signature. Management endpoints require JWT authentication and the messaging.policy.manage capability. No outbound send endpoint is exposed yet.
+
 ## Local development
 
 1. Copy .env.example to .env and replace all local placeholder secrets.
@@ -85,7 +100,7 @@ The registry's `config` field is for non-secret settings only. Credential materi
 4. Apply the committed migrations with `python manage.py migrate --noinput`.
 5. Run the backend suite with `python manage.py test`.
 
-GitHub Actions currently verifies Django system checks, migration consistency, PostgreSQL migration application, backend tests and the React production build. Do not deploy this repository to production yet. Provider adapters are not yet exposed through an outbound messaging endpoint; policy evaluation and signed inbound webhook ingestion are implemented as backend foundations. See docs/security.md, docs/phase-2.md, docs/phase-3-integration-vault.md and docs/phase-3-execution-and-providers.md for current controls and outstanding work.
+GitHub Actions currently verifies Django system checks, migration consistency, PostgreSQL migration application, backend tests and the React production build. Do not deploy this repository to production yet. Provider adapters are not yet exposed through an outbound messaging endpoint; policy evaluation and signed inbound webhook ingestion are implemented as backend foundations. See docs/security.md, docs/phase-2.md, docs/phase-3-integration-vault.md and docs/phase-3-execution-and-providers.md and docs/phase-4-messaging-governance.md for current controls and outstanding work.
 
 ## Security principles
 
