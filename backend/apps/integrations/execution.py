@@ -7,7 +7,7 @@ logs, audit metadata, or API responses.
 from dataclasses import dataclass
 from typing import Any
 
-from .crypto import CredentialDecryptionError, decrypt_credentials
+from .crypto import CredentialDecryptionError, CredentialEncryptionError, decrypt_credentials
 from .models import Integration
 
 
@@ -45,7 +45,7 @@ def get_execution_context(*, integration_id, organisation_id=None, expected_prov
 
     try:
         credentials = decrypt_credentials(integration)
-    except CredentialDecryptionError as exc:
+    except (CredentialDecryptionError, CredentialEncryptionError) as exc:
         raise IntegrationExecutionError("Integration credentials are unavailable.") from exc
 
     return ExecutionContext(
