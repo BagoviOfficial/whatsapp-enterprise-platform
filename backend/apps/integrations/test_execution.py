@@ -48,6 +48,11 @@ class IntegrationExecutionTests(TestCase):
             with self.assertRaises(IntegrationExecutionError):
                 get_execution_context(integration_id=self.integration.pk, organisation_id="other-org")
 
+    def test_missing_encryption_key_fails_closed(self):
+        with override_settings(INTEGRATION_CREDENTIAL_KEYS={}, INTEGRATION_CREDENTIAL_ACTIVE_KEY=""):
+            with self.assertRaises(IntegrationExecutionError):
+                get_execution_context(integration_id=self.integration.pk, organisation_id=self.org.pk)
+
     def test_inactive_integration_is_rejected(self):
         with override_settings(**self.settings):
             self.add_credentials({"access_token": "test-token"})
