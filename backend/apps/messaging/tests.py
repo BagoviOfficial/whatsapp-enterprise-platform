@@ -139,7 +139,9 @@ class MessagingEngineTests(TestCase):
         )
         self.assertFalse(decision.allowed)
         self.assertEqual(decision.code, "messaging_disabled")
-        MessagingPolicy.objects.create(organisation=self.organisation, enabled=True)
+        policy = MessagingPolicy.objects.get(organisation=self.organisation)
+        policy.enabled = True
+        policy.save(update_fields=["enabled", "updated_at"])
         decision = evaluate_outbound_message(
             integration_id=self.integration.pk, organisation_id=self.organisation.pk,
             recipient_wa_id=contact.wa_id, purpose="service", message_text="Hello",
