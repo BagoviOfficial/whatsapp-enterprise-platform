@@ -67,6 +67,11 @@ class IntegrationUpdateSerializer(serializers.ModelSerializer):
         _reject_secret_fields(value)
         return value
 
+    def validate_status(self, value):
+        if value == Integration.Status.ACTIVE and not hasattr(self.instance, "credential"):
+            raise serializers.ValidationError("Store credentials before activating this integration.")
+        return value
+
 
 class CredentialWriteSerializer(serializers.Serializer):
     credentials = serializers.JSONField()
