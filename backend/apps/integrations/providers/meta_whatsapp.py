@@ -9,7 +9,7 @@ from .base import ProviderAdapter, ProviderError
 
 class MetaWhatsAppAdapter(ProviderAdapter):
     provider_name = "meta_whatsapp"
-    DEFAULT_API_VERSION = "v23.0"
+    DEFAULT_API_VERSION = "v26.0"
 
     def validate(self, context):
         token = context.credentials.get("access_token")
