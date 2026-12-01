@@ -184,7 +184,7 @@ class IntegrationCredentialRotateView(APIView):
             raise ValidationError({"credentials": "No credentials are configured for this integration."})
         try:
             key_version = rotate_credentials(integration)
-        except CredentialEncryptionError as exc:
+        except (CredentialEncryptionError, CredentialDecryptionError) as exc:
             raise ValidationError({"credentials": str(exc)})
         record_event(
             actor=request.user, action="integration.credentials_rotated", request=request,
