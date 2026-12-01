@@ -53,7 +53,7 @@ jobs:
         working-directory: backend
         run: |
           python manage.py makemigrations --verbosity 3
-          find apps -path '*/migrations/0002_*.py' -type f -print -exec cat {} \\\;
+          for file in apps/*/migrations/0002_*.py; do [ -f "$file" ] && { echo "=== $file"; cat "$file"; }; done
       - name: Apply database migrations
         working-directory: backend
         run: python manage.py migrate --noinput
