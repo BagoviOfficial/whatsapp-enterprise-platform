@@ -19,6 +19,7 @@ from .models import MessagingPolicy, OutboundMessage, WhatsAppConsent, WhatsAppC
 from .policy import evaluate_outbound_message
 from .services import OutboundEnqueueError, enqueue_text_message
 from apps.integrations.providers.base import ProviderError
+from .webhooks import _update_outbound_status
 
 
 class MessagingEngineTests(TestCase):
@@ -290,3 +291,25 @@ class MessagingEngineTests(TestCase):
             )
         self.assertEqual(error.exception.code, "contact_unknown")
         self.assertEqual(OutboundMessage.objects.count(), 0)
+
+
+    def test_delivery_status_transitions_are_monotonic(self):
+        contact = self._prepare_allowed_contact()
+        message = OutboundMessage.objects.create(
+            organisation=self.organisation, integration=self.integration, contact=contact,
+            idempotency_key="delivery-status-001", purpose="service", body="Hello",
+            status=OutboundMessage.Status.ACCEPTED, provider_message_id="wamid.delivery-001",
+        )
+        delivered_at = timezone.now()
+        self.assertTrue(_update_outbound_status(
+            integration=self.integration, external_id="wamid.delivery-001",
+            status_value="delivered", event_at=delivered_at,
+        ))
+        message.refresh_from_db()
+        self.assertEqual(message.status, OutboundMessage.Status.DELIVERED)
+        self.assertFalse(_update_outbound_status(
+            integration=self.integration, external_id="wamid.delivery-001",
+            status_value="failed", event_at=timezone.now(),
+        ))
+        message.refresh_from_db()
+        self.assertEqual(message.status, OutboundMessage.Status.DELIVERED)
