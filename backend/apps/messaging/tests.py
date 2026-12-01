@@ -4,6 +4,7 @@ import hmac
 import json
 import os
 import time
+from unittest.mock import Mock, patch
 from datetime import timedelta
 
 from django.test import TestCase, override_settings
@@ -14,8 +15,10 @@ from apps.integrations.crypto import encrypt_credentials
 from apps.integrations.models import Integration, IntegrationCredential
 from apps.organisations.models import Membership, Organisation
 from django.contrib.auth import get_user_model
-from .models import MessagingPolicy, WhatsAppConsent, WhatsAppContact, WhatsAppTemplate, WebhookEvent
+from .models import MessagingPolicy, OutboundMessage, WhatsAppConsent, WhatsAppContact, WhatsAppTemplate, WebhookEvent
 from .policy import evaluate_outbound_message
+from .services import OutboundEnqueueError, enqueue_text_message
+from apps.integrations.providers.base import ProviderError
 
 
 class MessagingEngineTests(TestCase):
@@ -188,3 +191,102 @@ class MessagingEngineTests(TestCase):
             template_name="order_update", template_language="en",
         )
         self.assertTrue(decision.allowed)
+
+
+    def _prepare_allowed_contact(self):
+        contact = WhatsAppContact.objects.create(
+            organisation=self.organisation, integration=self.integration,
+            wa_id="254712345678", last_inbound_at=timezone.now(),
+        )
+        WhatsAppConsent.objects.create(
+            contact=contact, purpose="service", status="granted",
+            granted_at=timezone.now(), source="customer_request",
+        )
+        MessagingPolicy.objects.create(organisation=self.organisation, enabled=True)
+        return contact
+
+    def test_enqueue_denies_policy_failure_before_persisting_message(self):
+        contact = WhatsAppContact.objects.create(
+            organisation=self.organisation, integration=self.integration, wa_id="254712345678",
+            last_inbound_at=timezone.now(),
+        )
+        MessagingPolicy.objects.create(organisation=self.organisation, enabled=True)
+        with self.assertRaises(OutboundEnqueueError) as error:
+            enqueue_text_message(
+                organisation_id=self.organisation.pk, integration_id=self.integration.pk,
+                recipient_wa_id=contact.wa_id, purpose="service", body="Hello",
+                idempotency_key="policy-denial-001",
+            )
+        self.assertEqual(error.exception.code, "consent_missing")
+        self.assertEqual(OutboundMessage.objects.count(), 0)
+
+    @patch("apps.messaging.services._consume_rate_limit")
+    @patch("apps.messaging.services._dispatch")
+    def test_enqueue_is_idempotent(self, dispatch, rate_limit):
+        contact = self._prepare_allowed_contact()
+        kwargs = dict(
+            organisation_id=self.organisation.pk, integration_id=self.integration.pk,
+            recipient_wa_id=contact.wa_id, purpose="service", body="Hello",
+            idempotency_key="idempotency-001",
+        )
+        first, created_first = enqueue_text_message(**kwargs)
+        second, created_second = enqueue_text_message(**kwargs)
+        self.assertTrue(created_first)
+        self.assertFalse(created_second)
+        self.assertEqual(first.pk, second.pk)
+        self.assertEqual(OutboundMessage.objects.count(), 1)
+        rate_limit.assert_called_once()
+        dispatch.assert_not_called()
+
+    @patch("apps.messaging.tasks.prepare_provider_execution")
+    @patch("apps.messaging.policy.evaluate_outbound_message")
+    def test_worker_marks_provider_accepted(self, evaluate, prepare):
+        contact = self._prepare_allowed_contact()
+        message = OutboundMessage.objects.create(
+            organisation=self.organisation, integration=self.integration, contact=contact,
+            idempotency_key="worker-accept-001", purpose="service", body="Hello",
+        )
+        evaluate.return_value = Mock(allowed=True)
+        adapter = Mock()
+        adapter.send_text.return_value = {"accepted": True, "provider_message_id": "wamid.accepted-001"}
+        prepare.return_value = (adapter, Mock())
+        from .tasks import deliver_outbound_message
+        result = deliver_outbound_message.run(str(message.pk))
+        message.refresh_from_db()
+        self.assertEqual(result["status"], "accepted")
+        self.assertEqual(message.status, OutboundMessage.Status.ACCEPTED)
+        self.assertEqual(message.provider_message_id, "wamid.accepted-001")
+        self.assertEqual(message.attempt_count, 1)
+
+    @patch("apps.messaging.tasks.prepare_provider_execution")
+    @patch("apps.messaging.policy.evaluate_outbound_message")
+    def test_worker_schedules_bounded_retry_for_transient_provider_error(self, evaluate, prepare):
+        contact = self._prepare_allowed_contact()
+        message = OutboundMessage.objects.create(
+            organisation=self.organisation, integration=self.integration, contact=contact,
+            idempotency_key="worker-retry-001", purpose="service", body="Hello",
+        )
+        evaluate.return_value = Mock(allowed=True)
+        adapter = Mock()
+        adapter.send_text.side_effect = ProviderError("Temporary provider outage", code="meta_http_503", retryable=True)
+        prepare.return_value = (adapter, Mock())
+        from .tasks import deliver_outbound_message
+        result = deliver_outbound_message.run(str(message.pk))
+        message.refresh_from_db()
+        self.assertEqual(result["status"], "retry_scheduled")
+        self.assertEqual(message.status, OutboundMessage.Status.QUEUED)
+        self.assertEqual(message.attempt_count, 1)
+        self.assertIsNotNone(message.next_attempt_at)
+        self.assertEqual(message.error_code, "meta_http_503")
+
+    def test_tenant_scope_prevents_cross_organisation_contact_resolution(self):
+        contact = self._prepare_allowed_contact()
+        other = Organisation.objects.create(name="Other Org", slug="other-org", status=Organisation.Status.ACTIVE)
+        with self.assertRaises(OutboundEnqueueError) as error:
+            enqueue_text_message(
+                organisation_id=other.pk, integration_id=self.integration.pk,
+                recipient_wa_id=contact.wa_id, purpose="service", body="Hello",
+                idempotency_key="tenant-boundary-001",
+            )
+        self.assertEqual(error.exception.code, "contact_unknown")
+        self.assertEqual(OutboundMessage.objects.count(), 0)
