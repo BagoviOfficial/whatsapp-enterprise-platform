@@ -3,6 +3,21 @@ from rest_framework import serializers
 from .models import Integration
 
 
+def _reject_secret_fields(value, path="config"):
+    forbidden = {"access_token", "api_key", "client_secret", "app_secret", "password",
+                 "token", "secret", "private_key", "webhook_verify_token"}
+    if isinstance(value, dict):
+        for key, child in value.items():
+            normalised = str(key).strip().lower()
+            if normalised in forbidden or normalised.endswith(("_secret", "_token", "_api_key", "_password")):
+                raise serializers.ValidationError(
+                    "Sensitive value at " + path + "." + str(key) + " must use the encrypted credentials endpoint."
+                )
+            _reject_secret_fields(child, path + "." + str(key))
+    elif isinstance(value, list):
+        for index, child in enumerate(value):
+            _reject_secret_fields(child, path + "[" + str(index) + "]")
+
 class IntegrationSerializer(serializers.ModelSerializer):
     credential_configured = serializers.SerializerMethodField()
     scope = serializers.CharField(read_only=True)
@@ -37,6 +52,7 @@ class IntegrationCreateSerializer(serializers.ModelSerializer):
     def validate_config(self, value):
         if not isinstance(value, dict):
             raise serializers.ValidationError("Integration configuration must be a JSON object.")
+        _reject_secret_fields(value)
         return value
 
 
@@ -48,6 +64,7 @@ class IntegrationUpdateSerializer(serializers.ModelSerializer):
     def validate_config(self, value):
         if not isinstance(value, dict):
             raise serializers.ValidationError("Integration configuration must be a JSON object.")
+        _reject_secret_fields(value)
         return value
 
 
