@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import MessagingPolicy, WebhookEvent, WhatsAppConsent, WhatsAppContact, WhatsAppTemplate
+from .models import MessagingPolicy, OutboundMessage, WebhookEvent, WhatsAppConsent, WhatsAppContact, WhatsAppTemplate
 
 
 class ReadOnlyAdmin(admin.ModelAdmin):
@@ -52,3 +52,12 @@ class WebhookEventAdmin(ReadOnlyAdmin):
     list_filter = ("status", "event_type")
     search_fields = ("event_key", "external_message_id", "wa_id")
     readonly_fields = tuple(field.name for field in WebhookEvent._meta.fields)
+
+
+@admin.register(OutboundMessage)
+class OutboundMessageAdmin(ReadOnlyAdmin):
+    list_display = ("id", "organisation", "integration", "status", "attempt_count", "created_at")
+    list_filter = ("status", "purpose", "created_at")
+    search_fields = ("idempotency_key", "provider_message_id")
+    readonly_fields = tuple(field.name for field in OutboundMessage._meta.fields if field.name != "body")
+    exclude = ("body",)
