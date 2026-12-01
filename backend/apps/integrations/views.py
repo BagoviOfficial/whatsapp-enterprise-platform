@@ -176,7 +176,7 @@ class IntegrationCredentialRotateView(APIView):
 
     @transaction.atomic
     def post(self, request, integration_id):
-        integration = get_object_or_404(Integration, pk=integration_id)
+        integration = get_object_or_404(Integration.objects.select_for_update(), pk=integration_id)
         if not _can_manage(request.user, integration):
             raise PermissionDenied("You do not have permission to rotate this integration's credentials.")
         if not hasattr(integration, "credential"):
