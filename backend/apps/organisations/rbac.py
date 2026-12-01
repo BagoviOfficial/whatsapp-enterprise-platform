@@ -2,9 +2,9 @@ from .models import Membership
 
 ROLE_CAPABILITIES = {
     Membership.Role.OWNER: frozenset({"organisation.manage", "members.manage", "integrations.manage", "messaging.policy.manage", "messaging.send", "messaging.view", "inbox.view", "inbox.reply", "inbox.assign", "contacts.view", "contacts.manage", "campaigns.manage", "reports.view", "audit.view"}),
-    Membership.Role.ADMIN: frozenset({"organisation.manage", "members.manage", "integrations.manage", "messaging.policy.manage", "messaging.send", "inbox.view", "inbox.reply", "inbox.assign", "contacts.view", "contacts.manage", "campaigns.manage", "reports.view", "audit.view"}),
+    Membership.Role.ADMIN: frozenset({"organisation.manage", "members.manage", "integrations.manage", "messaging.policy.manage", "messaging.send", "messaging.view", "inbox.view", "inbox.reply", "inbox.assign", "contacts.view", "contacts.manage", "campaigns.manage", "reports.view", "audit.view"}),
     Membership.Role.SUPERVISOR: frozenset({"messaging.send", "messaging.view", "inbox.view", "inbox.reply", "inbox.assign", "contacts.view", "reports.view"}),
-    Membership.Role.AGENT: frozenset({"messaging.send", "inbox.view", "inbox.reply", "contacts.view"}),
+    Membership.Role.AGENT: frozenset({"messaging.send", "messaging.view", "inbox.view", "inbox.reply", "contacts.view"}),
     Membership.Role.ANALYST: frozenset({"messaging.view", "inbox.view", "contacts.view", "reports.view"}),
 }
 
