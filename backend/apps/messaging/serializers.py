@@ -46,3 +46,17 @@ class TemplateRegisterSerializer(serializers.Serializer):
     category = serializers.ChoiceField(choices=[
         ("marketing", "Marketing"), ("utility", "Utility"), ("authentication", "Authentication")
     ])
+
+
+class OutboundMessageCreateSerializer(serializers.Serializer):
+    organisation_id = serializers.UUIDField()
+    integration_id = serializers.UUIDField()
+    recipient_wa_id = serializers.RegexField(r"^[1-9][0-9]{7,14}$")
+    purpose = serializers.ChoiceField(choices=WhatsAppConsent.Purpose.choices)
+    body = serializers.CharField(max_length=4096, trim_whitespace=False)
+    idempotency_key = serializers.RegexField(r"^[A-Za-z0-9._:-]{8,128}$")
+
+    def validate_body(self, value):
+        if not value.strip():
+            raise serializers.ValidationError("Message text must not be empty.")
+        return value
