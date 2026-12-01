@@ -6,7 +6,7 @@ from django.test import TestCase, override_settings
 
 from apps.organisations.models import Membership, Organisation
 from .crypto import encrypt_credentials
-from .execution import IntegrationExecutionError, get_execution_context
+from .execution import IntegrationExecutionError, get_execution_context, prepare_provider_execution
 from .models import Integration, IntegrationCredential
 from .providers.ai_openai_compatible import OpenAICompatibleAdapter
 from .providers.base import ProviderError
@@ -76,6 +76,16 @@ class IntegrationExecutionTests(TestCase):
             )
             token, phone_id, version = MetaWhatsAppAdapter().validate(context)
             self.assertEqual((token, phone_id, version), ("test-token", "123456789", "v26.0"))
+
+    def test_execution_service_returns_validated_provider_adapter(self):
+        with override_settings(**self.settings):
+            self.add_credentials({"access_token": "test-token", "phone_number_id": "123456789"})
+            adapter, context = prepare_provider_execution(
+                integration_id=self.integration.pk, organisation_id=self.org.pk,
+                expected_provider="meta_whatsapp",
+            )
+            self.assertIsInstance(adapter, MetaWhatsAppAdapter)
+            self.assertEqual(context.integration_id, str(self.integration.pk))
 
     def test_ai_adapter_requires_https_and_model(self):
         from .execution import ExecutionContext
