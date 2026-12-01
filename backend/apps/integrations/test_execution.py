@@ -75,7 +75,7 @@ class IntegrationExecutionTests(TestCase):
                 expected_provider="meta_whatsapp",
             )
             token, phone_id, version = MetaWhatsAppAdapter().validate(context)
-            self.assertEqual((token, phone_id, version), ("test-token", "123456789", "v23.0"))
+            self.assertEqual((token, phone_id, version), ("test-token", "123456789", "v26.0"))
 
     def test_ai_adapter_requires_https_and_model(self):
         from .execution import ExecutionContext
