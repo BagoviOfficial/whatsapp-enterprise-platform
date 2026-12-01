@@ -24,7 +24,7 @@ export default function App() {
   const [provider, setProvider] = useState("meta_whatsapp");
   const [slug, setSlug] = useState("");
   const [displayName, setDisplayName] = useState("");
-  const [configText, setConfigText] = useState('{"api_version":"v23.0"}');
+  const [configText, setConfigText] = useState('{"api_version":"v26.0"}');
   const [credentialText, setCredentialText] = useState("");
   const [selectedId, setSelectedId] = useState("");
   const [message, setMessage] = useState("");
@@ -186,7 +186,7 @@ export default function App() {
           <section className="panel">
             <p className="eyebrow">INTEGRATION REGISTRY</p><h2>Create integration</h2>
             <form onSubmit={createIntegration} className="form-grid two-col">
-              <label>Provider<select value={provider} onChange={(e) => { setProvider(e.target.value); setConfigText(e.target.value === "meta_whatsapp" ? '{"api_version":"v23.0"}' : '{"base_url":"https://api.openai.com/v1","model":"gpt-4.1-mini"}'); }}>
+              <label>Provider<select value={provider} onChange={(e) => { setProvider(e.target.value); setConfigText(e.target.value === "meta_whatsapp" ? '{"api_version":"v26.0"}' : '{"base_url":"https://api.openai.com/v1","model":"gpt-4.1-mini"}'); }}>
                 <option value="meta_whatsapp">Meta WhatsApp Cloud API</option>
                 <option value="openai_compatible">OpenAI-compatible AI provider</option>
               </select></label>
