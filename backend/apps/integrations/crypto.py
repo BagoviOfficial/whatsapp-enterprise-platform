@@ -24,6 +24,8 @@ def _keyring():
     decoded = {}
     for version, encoded in keys.items():
         try:
+            if not isinstance(encoded, str):
+                raise TypeError("Key must be a string.")
             key = base64.urlsafe_b64decode(encoded.encode("ascii"))
         except Exception as exc:
             raise CredentialEncryptionError(
