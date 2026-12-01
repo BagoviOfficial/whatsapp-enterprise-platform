@@ -95,6 +95,8 @@ Webhook callbacks are public but require Meta challenge verification or a valid 
 
 ## Phase 5 outbound orchestration
 
+See [Phase 5 orchestration and delivery controls](docs/phase-5-messaging-orchestration.md) for retry, state, recovery and release-gate details.
+
 The outbound text API is available at `POST /api/messaging/messages/`. Supply `organisation_id`, `integration_id`, `recipient_wa_id`, `purpose`, `body` and a client-generated `idempotency_key`. Requests are rejected unless the recipient is a known contact, the organisation policy allows the message, the required consent exists, the integration is active and the Redis-backed organisation/integration rate limit is available.
 
 The Celery worker re-evaluates policy immediately before the Meta Cloud API call. Task messages contain only the persisted outbound-message UUID; credentials are resolved inside the worker through the integration execution boundary. Transient provider failures receive bounded exponential retries; permanent errors become failed records. Celery beat periodically recovers queued work and stale processing leases.
