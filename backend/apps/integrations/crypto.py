@@ -6,6 +6,8 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from django.conf import settings
 
+from .models import IntegrationCredential
+
 
 class CredentialEncryptionError(Exception):
     pass
@@ -75,7 +77,7 @@ def encrypt_credentials(integration, credentials):
 def decrypt_credentials(integration):
     try:
         credential = integration.credential
-    except Exception as exc:
+    except IntegrationCredential.DoesNotExist as exc:
         raise CredentialDecryptionError("No credentials are configured.") from exc
 
     key = _keyring().get(credential.key_version)
