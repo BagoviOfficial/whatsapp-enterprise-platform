@@ -49,11 +49,9 @@ jobs:
       - name: Django system checks
         working-directory: backend
         run: python manage.py check
-      - name: Generate migration reconciliation diagnostics
+      - name: Verify committed migrations match models
         working-directory: backend
-        run: |
-          python manage.py makemigrations --verbosity 3
-          for file in apps/*/migrations/0002_*.py; do [ -f "$file" ] && { echo "=== $file"; cat "$file"; }; done
+        run: python manage.py makemigrations --check --dry-run
       - name: Apply database migrations
         working-directory: backend
         run: python manage.py migrate --noinput
