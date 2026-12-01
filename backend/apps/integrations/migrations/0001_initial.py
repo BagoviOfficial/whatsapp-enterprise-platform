@@ -53,6 +53,6 @@ class Migration(migrations.Migration):
         ),
         migrations.AddIndex(
             model_name="integration",
-            index=models.Index(fields=["organisation", "status", "provider"], name="integrations_organis_5e7a9b_idx"),
+            index=models.Index(fields=["organisation", "status", "provider"], name="int_org_stat_prov_idx"),
         ),
     ]
