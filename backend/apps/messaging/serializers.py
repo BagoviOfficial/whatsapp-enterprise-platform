@@ -6,7 +6,11 @@ from .models import MessagingPolicy, WhatsAppConsent
 class MessagingPolicySerializer(serializers.ModelSerializer):
     class Meta:
         model = MessagingPolicy
-        fields = ("enabled", "require_opt_in", "enforce_24_hour_window", "allow_freeform_inside_window", "require_approved_template_outside_window", "allow_marketing", "max_message_length", "updated_at")
+        fields = (
+            "enabled", "require_opt_in", "enforce_24_hour_window",
+            "allow_freeform_inside_window", "require_approved_template_outside_window",
+            "allow_marketing", "max_message_length", "updated_at",
+        )
         read_only_fields = ("updated_at",)
 
     def validate_max_message_length(self, value):
@@ -32,3 +36,13 @@ class ConsentGrantSerializer(serializers.Serializer):
         if not value.strip():
             raise serializers.ValidationError("A consent evidence reference is required.")
         return value.strip()
+
+
+class TemplateRegisterSerializer(serializers.Serializer):
+    organisation_id = serializers.UUIDField()
+    integration_id = serializers.UUIDField()
+    name = serializers.RegexField(r"^[a-z0-9_]{1,512}$")
+    language = serializers.RegexField(r"^[a-z]{2,3}(_[A-Z]{2})?$")
+    category = serializers.ChoiceField(choices=[
+        ("marketing", "Marketing"), ("utility", "Utility"), ("authentication", "Authentication")
+    ])
