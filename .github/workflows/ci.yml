@@ -46,15 +46,15 @@ jobs:
           cache-dependency-path: backend/requirements.txt
       - name: Install backend dependencies
         run: pip install -r backend/requirements.txt
-      - name: Generate temporary migrations for CI validation
-        working-directory: backend
-        run: python manage.py makemigrations accounts organisations audit
-      - name: Apply database migrations
-        working-directory: backend
-        run: python manage.py migrate --noinput
       - name: Django system checks
         working-directory: backend
         run: python manage.py check
+      - name: Generate temporary migrations for CI validation
+        working-directory: backend
+        run: python manage.py makemigrations --verbosity 3
+      - name: Apply database migrations
+        working-directory: backend
+        run: python manage.py migrate --noinput
       - name: Run backend tests
         working-directory: backend
         run: python manage.py test
