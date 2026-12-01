@@ -52,7 +52,7 @@ class Integration(models.Model):
             ),
         ]
         indexes = [
-            models.Index(fields=["organisation", "status", "provider"]),
+            models.Index(fields=["organisation", "status", "provider"], name="int_org_stat_prov_idx"),
         ]
 
     @property
