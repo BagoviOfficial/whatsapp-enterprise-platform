@@ -15,7 +15,7 @@ Organisation integrations require an exact organisation ID. Platform integration
 
 Both adapters accept an in-memory execution context and return a deliberately small success structure. Provider HTTP error bodies are discarded to prevent accidental secret disclosure. Neither adapter has a public API endpoint yet; application workflows must add consent, template, rate-limit, policy and audit enforcement before invoking outbound operations.
 
-Meta credentials: `access_token`, `phone_number_id`. Non-secret config: optional `api_version` (defaults to `v23.0`).
+Meta credentials: `access_token`, `phone_number_id`. Non-secret config: optional `api_version` (defaults to `v26.0`).
 
 AI credentials: `api_key`. Non-secret config: `base_url` (defaults to the OpenAI API base URL), and required `model`. Only HTTPS base URLs are accepted.
 
