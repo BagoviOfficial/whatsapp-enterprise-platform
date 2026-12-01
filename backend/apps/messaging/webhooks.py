@@ -9,20 +9,27 @@ from django.db import IntegrityError, transaction
 from django.http import HttpResponse, JsonResponse
 from django.utils import timezone
 from rest_framework.permissions import AllowAny
+from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
 
 from apps.integrations.execution import IntegrationExecutionError, get_execution_context
 from apps.integrations.models import Integration
-from .models import WebhookEvent, WhatsAppContact
+from apps.organisations.models import Organisation
+from apps.audit.services import record_event
+from .models import WebhookEvent, WhatsAppConsent, WhatsAppContact
 
 
 MAX_WEBHOOK_BYTES = 1_048_576
+
+
+class MetaWebhookThrottle(AnonRateThrottle):
+    scope = "meta_webhook"
 WA_ID_PATTERN = re.compile(r"^[1-9][0-9]{7,14}$")
 
 
 def _context(integration_id):
-    integration = Integration.objects.filter(pk=integration_id).only("pk", "organisation_id").first()
-    if integration is None or integration.organisation_id is None:
+    integration = Integration.objects.select_related("organisation").filter(pk=integration_id).only("pk", "organisation_id", "organisation__status").first()
+    if integration is None or integration.organisation_id is None or integration.organisation.status != Organisation.Status.ACTIVE:
         raise IntegrationExecutionError("Organisation-scoped integration not found.")
     return get_execution_context(
         integration_id=integration_id,
@@ -50,7 +57,7 @@ def _signature_valid(body, signature, app_secret):
 class MetaWebhookView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
-    throttle_classes = []
+    throttle_classes = [MetaWebhookThrottle]
 
     def get(self, request, integration_id):
         try:
@@ -183,6 +190,27 @@ class MetaWebhookView(APIView):
                                 if contacts.get(wa_id):
                                     contact.display_name = str(contacts[wa_id])[:160]
                                 contact.save(update_fields=["last_inbound_at", "last_inbound_message_id", "display_name", "updated_at"])
+                            message_text = message.get("text", {})
+                            opt_out_text = message_text.get("body", "") if isinstance(message_text, dict) else ""
+                            opt_out_keyword = opt_out_text.strip().upper() if isinstance(opt_out_text, str) else ""
+                            if opt_out_keyword in {"STOP", "UNSUBSCRIBE", "CANCEL", "END", "QUIT"}:
+                                granted_purposes = list(contact.consents.filter(
+                                    status=WhatsAppConsent.Status.GRANTED
+                                ).values_list("purpose", flat=True))
+                                if granted_purposes:
+                                    contact.consents.filter(
+                                        status=WhatsAppConsent.Status.GRANTED
+                                    ).update(
+                                        status=WhatsAppConsent.Status.REVOKED,
+                                        revoked_at=incoming_at,
+                                    )
+                                    record_event(
+                                        actor=None,
+                                        action="messaging.consent_revoked_by_keyword",
+                                        organisation_id=integration.organisation_id,
+                                        target=contact,
+                                        metadata={"source": "inbound_opt_out_keyword", "purposes": granted_purposes},
+                                    )
 
                     statuses = value.get("statuses", [])
                     if not isinstance(statuses, list):
