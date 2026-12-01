@@ -10,6 +10,16 @@ class IntegrationAdmin(admin.ModelAdmin):
     search_fields = ("display_name", "provider", "slug")
     readonly_fields = ("id", "organisation", "provider", "slug", "config", "created_at", "updated_at", "created_by", "updated_by")
 
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
     @admin.display(description="Scope")
     def scope(self, obj):
         return obj.scope
