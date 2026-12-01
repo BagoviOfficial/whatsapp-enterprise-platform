@@ -1,0 +1,185 @@
+"""Public Meta webhook endpoints with signature verification and idempotent ingestion."""
+import hashlib
+import hmac
+import json
+import re
+from datetime import datetime, timezone as datetime_timezone
+
+from django.db import IntegrityError, transaction
+from django.http import HttpResponse, JsonResponse
+from django.utils import timezone
+from rest_framework.permissions import AllowAny
+from rest_framework.views import APIView
+
+from apps.integrations.execution import IntegrationExecutionError, get_execution_context
+from apps.integrations.models import Integration
+from .models import WebhookEvent, WhatsAppContact
+
+
+MAX_WEBHOOK_BYTES = 1_048_576
+WA_ID_PATTERN = re.compile(r"^[1-9][0-9]{7,14}$")
+
+
+def _context(integration_id):
+    return get_execution_context(
+        integration_id=integration_id,
+        organisation_id=None,
+        expected_provider="meta_whatsapp",
+    )
+
+
+def _timestamp(value):
+    try:
+        return datetime.fromtimestamp(int(value), tz=datetime_timezone.utc)
+    except (TypeError, ValueError, OverflowError, OSError):
+        return None
+
+
+def _signature_valid(body, signature, app_secret):
+    if not isinstance(signature, str) or not signature.startswith("sha256="):
+        return False
+    expected = "sha256=" + hmac.new(
+        app_secret.encode("utf-8"), body, hashlib.sha256
+    ).hexdigest()
+    return hmac.compare_digest(expected, signature)
+
+
+class MetaWebhookView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = []
+
+    def get(self, request, integration_id):
+        try:
+            context = _context(integration_id)
+        except IntegrationExecutionError:
+            return HttpResponse(status=404)
+        if context.organisation_id is None:
+            return HttpResponse(status=404)
+
+        mode = request.query_params.get("hub.mode", "")
+        supplied = request.query_params.get("hub.verify_token", "")
+        expected = context.credentials.get("webhook_verify_token")
+        challenge = request.query_params.get("hub.challenge", "")
+        if (
+            mode == "subscribe"
+            and isinstance(expected, str)
+            and expected
+            and hmac.compare_digest(supplied, expected)
+            and challenge
+            and len(challenge) <= 256
+        ):
+            return HttpResponse(challenge, content_type="text/plain; charset=utf-8")
+        return HttpResponse(status=403)
+
+    def post(self, request, integration_id):
+        body = request.body
+        if not body or len(body) > MAX_WEBHOOK_BYTES:
+            return HttpResponse(status=413 if len(body) > MAX_WEBHOOK_BYTES else 400)
+        try:
+            context = _context(integration_id)
+        except IntegrationExecutionError:
+            return HttpResponse(status=404)
+        if context.organisation_id is None:
+            return HttpResponse(status=404)
+
+        app_secret = context.credentials.get("app_secret")
+        if not isinstance(app_secret, str) or not app_secret:
+            return HttpResponse(status=403)
+        if not _signature_valid(body, request.headers.get("X-Hub-Signature-256", ""), app_secret):
+            return HttpResponse(status=403)
+
+        try:
+            payload = json.loads(body.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return HttpResponse(status=400)
+        if not isinstance(payload, dict) or payload.get("object") != "whatsapp_business_account":
+            return HttpResponse(status=400)
+
+        expected_phone_id = context.credentials.get("phone_number_id")
+        digest = hashlib.sha256(body).hexdigest()
+        recorded = 0
+        integration = Integration.objects.get(pk=integration_id)
+        with transaction.atomic():
+            for entry in payload.get("entry", []):
+                if not isinstance(entry, dict):
+                    continue
+                for change in entry.get("changes", []):
+                    if not isinstance(change, dict):
+                        continue
+                    value = change.get("value")
+                    if not isinstance(value, dict):
+                        continue
+                    metadata = value.get("metadata") or {}
+                    if metadata.get("phone_number_id") != expected_phone_id:
+                        return HttpResponse(status=403)
+
+                    contacts = {
+                        item.get("wa_id"): item.get("profile", {}).get("name", "")
+                        for item in value.get("contacts", [])
+                        if isinstance(item, dict) and isinstance(item.get("wa_id"), str)
+                    }
+                    for message in value.get("messages", []):
+                        if not isinstance(message, dict):
+                            continue
+                        external_id = message.get("id")
+                        wa_id = message.get("from")
+                        if not isinstance(external_id, str) or not external_id or not isinstance(wa_id, str) or not WA_ID_PATTERN.fullmatch(wa_id):
+                            continue
+                        event_key = "message:" + external_id
+                        event, created = WebhookEvent.objects.get_or_create(
+                            integration=integration,
+                            event_key=event_key,
+                            defaults={
+                                "organisation_id": integration.organisation_id,
+                                "event_type": "message." + str(message.get("type", "unknown"))[:32],
+                                "payload_sha256": digest,
+                                "external_message_id": external_id[:180],
+                                "wa_id": wa_id,
+                                "event_timestamp": _timestamp(message.get("timestamp")),
+                                "status": WebhookEvent.Status.PROCESSED,
+                                "processed_at": timezone.now(),
+                            },
+                        )
+                        if created:
+                            recorded += 1
+                            incoming_at = event.event_timestamp or timezone.now()
+                            contact, _ = WhatsAppContact.objects.get_or_create(
+                                organisation_id=integration.organisation_id,
+                                integration=integration,
+                                wa_id=wa_id,
+                                defaults={"display_name": str(contacts.get(wa_id, ""))[:160]},
+                            )
+                            if contact.last_inbound_at is None or incoming_at > contact.last_inbound_at:
+                                contact.last_inbound_at = incoming_at
+                                contact.last_inbound_message_id = external_id[:180]
+                                if contacts.get(wa_id):
+                                    contact.display_name = str(contacts[wa_id])[:160]
+                                contact.save(update_fields=["last_inbound_at", "last_inbound_message_id", "display_name", "updated_at"])
+
+                    for item in value.get("statuses", []):
+                        if not isinstance(item, dict):
+                            continue
+                        external_id = item.get("id")
+                        status_value = item.get("status")
+                        if not isinstance(external_id, str) or not external_id or not isinstance(status_value, str):
+                            continue
+                        event_key = "status:" + external_id + ":" + status_value + ":" + str(item.get("timestamp", ""))
+                        _, created = WebhookEvent.objects.get_or_create(
+                            integration=integration,
+                            event_key=event_key[:255],
+                            defaults={
+                                "organisation_id": integration.organisation_id,
+                                "event_type": "status." + status_value[:32],
+                                "payload_sha256": digest,
+                                "external_message_id": external_id[:180],
+                                "wa_id": str(item.get("recipient_id", ""))[:32],
+                                "event_timestamp": _timestamp(item.get("timestamp")),
+                                "status": WebhookEvent.Status.PROCESSED,
+                                "processed_at": timezone.now(),
+                            },
+                        )
+                        if created:
+                            recorded += 1
+
+        return JsonResponse({"status": "accepted", "events_recorded": recorded})
