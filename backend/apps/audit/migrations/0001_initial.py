@@ -32,6 +32,6 @@ class Migration(migrations.Migration):
         ),
         migrations.AddIndex(
             model_name="auditevent",
-            index=models.Index(fields=["organisation_id", "created_at"], name="audit_audit_organi_4a0f0d_idx"),
+            index=models.Index(fields=["organisation_id", "created_at"], name="audit_audit_organis_3ce69c_idx"),
         ),
     ]
