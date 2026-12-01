@@ -63,14 +63,14 @@ class Migration(migrations.Migration):
         ),
         migrations.AddIndex(
             model_name="membership",
-            index=models.Index(fields=["user", "status"], name="organisatio_user_id_3f0a8d_idx"),
+            index=models.Index(fields=["user", "status"], name="organisatio_user_id_5e454f_idx"),
         ),
         migrations.AddIndex(
             model_name="membership",
-            index=models.Index(fields=["organisation", "status", "role"], name="organisatio_organis_1c7a4f_idx"),
+            index=models.Index(fields=["organisation", "status", "role"], name="organisatio_organis_a0c6d3_idx"),
         ),
         migrations.AddIndex(
             model_name="invitation",
-            index=models.Index(fields=["organisation", "email", "expires_at"], name="organisatio_organis_3d22e1_idx"),
+            index=models.Index(fields=["organisation", "email", "expires_at"], name="organisatio_organis_1bbb51_idx"),
         ),
     ]
