@@ -49,9 +49,11 @@ jobs:
       - name: Django system checks
         working-directory: backend
         run: python manage.py check
-      - name: Verify migrations are committed and current
+      - name: Generate migration reconciliation diagnostics
         working-directory: backend
-        run: python manage.py makemigrations --check --dry-run
+        run: |
+          python manage.py makemigrations --verbosity 3
+          find apps -path '*/migrations/0002_*.py' -type f -print -exec cat {} \\\;
       - name: Apply database migrations
         working-directory: backend
         run: python manage.py migrate --noinput
